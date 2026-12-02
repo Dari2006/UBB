@@ -4,6 +4,7 @@ import Domain.Entity;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Predicate;
 
 /**
@@ -13,7 +14,7 @@ import java.util.function.Predicate;
  */
 public interface Repository<ID, E extends Entity<ID>> {
 
-    E findById(ID id);
+    Optional<E> findById(ID id);
 
     Iterable<E> getAll();
 
@@ -25,11 +26,11 @@ public interface Repository<ID, E extends Entity<ID>> {
 
     Iterable<ID> getKeys();
 
-    default Iterable<E> findAll(Predicate<E> filter) {
+    default List<E> findAll(Predicate<E> filter) {
         List<E> res = new ArrayList<>();
-        for(E entity : getAll()){
-            if(filter.test(entity)){
-                res.add(entity);
+        for(E e : getAll()){
+            if(filter.test(e)){
+                res.add(e);
             }
         }
         return res;

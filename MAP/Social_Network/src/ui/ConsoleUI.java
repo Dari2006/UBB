@@ -2,16 +2,16 @@ package ui;
 
 import Domain.Friendship;
 import Domain.User;
-import repository.FriendshipRepository;
-import repository.Repository;
 import service.FriendshipService;
 import service.NetworkService;
 import service.UserService;
+import util.Page;
+import util.Pageable;
 import validator.RepositoryException;
 import validator.ServiceException;
 
-import java.io.IOException;
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.Scanner;
 
 public class ConsoleUI {
@@ -62,23 +62,48 @@ public class ConsoleUI {
                     case "7":
                         showMostSocialCommunity();
                         break;
+                    case "8":
+                        getUserByIdUI();
+                        break;
+                    case "9":
+                        showFriendships();
+                        break;
+                    case "10":
+                        getUserByUsername();
+                    case "11":
+                        updateUser();
+                        break;
+                    case "12":
+                        showFriendsOnPage();
+                        break;
                     case "0":
                         return;
                     default:
                         System.out.println("Invalid option");
                 }
             }
+            catch(NoSuchElementException e){
+                System.out.println("user not found");
+                e.printStackTrace();
+            }
             catch(IllegalArgumentException e){
                 System.out.println(e.getMessage());
+                e.printStackTrace();
             }
             catch(UnsupportedOperationException e){
                 System.out.println("unimplemented method");
             }
             catch(RepositoryException e){
                 System.out.println(e.getMessage());
+                e.printStackTrace();
+            }
+            catch (ServiceException e){
+                System.out.println(e.getMessage());
+                e.printStackTrace();
             }
             catch (RuntimeException e) {
                 System.out.println("Error: " + e.getMessage());
+                e.printStackTrace();
             }
         }
     }
@@ -92,6 +117,11 @@ public class ConsoleUI {
                 5. Delete friendship
                 6. Show number of communities
                 7. Show largest community
+                8. Get user by ID
+                9. Show all friendships
+                10. Get user by username
+                11. Update user
+                12. Show a page of a user's friends
                 0. Exit
                 """);
     }
@@ -110,28 +140,151 @@ public class ConsoleUI {
             userService.addUser(firstName, lastName, username);
             System.out.println("User added!");
         }
-        catch(RepositoryException e){
+        catch(RepositoryException | ServiceException e){
             System.out.println(e.getMessage());
         }
-        catch (ServiceException e) {
-            System.out.println(e.getMessage());
+    }
+
+
+    private void getUserByIdUI(){
+        System.out.println("enter user ID: ");
+        Long id = Long.parseLong(scanner.nextLine());
+
+       userService.getUserById(id).ifPresentOrElse(System.out::println, () -> {
+           System.out.println("user not found");
+       });
+
+    }
+
+    private void getUserByUsername(){
+        System.out.println("Enter username: ");
+        String username = scanner.nextLine();
+
+        if(userService.FindByUsername(username).stream().count() == 0L){
+            System.out.println("user not found");
         }
+        userService.FindByUsername(username).forEach(System.out::println);
+
     }
 
     private void showUsers() {
+        int pageSize = readPageSize();
+        showPaged("users", pageNumber -> userService.getUsersOnPage(
+                new Pageable(pageNumber, pageSize)),
+                user -> System.out.println(user + " " + user.getId()), "No users found.", pageSize);
+    }
 
-        Iterable<User> users = userService.getAllUsers();
-        boolean empty = true;
 
-        for (User user : users) {
-            System.out.println(user);
-            empty = false;
-        }
 
-        if (empty) {
-            System.out.println("No users found.");
+    private void updateUser() {
+        System.out.print("ID user: ");
+        Long id = Long.parseLong(scanner.nextLine());
+
+        System.out.print("First name: ");
+        String firstName = scanner.nextLine();
+
+        System.out.print("Last name : ");
+        String lastName = scanner.nextLine();
+
+        System.out.print("Username : ");
+        String username = scanner.nextLine();
+
+        User user = new User(id, firstName, lastName, username);
+
+
+        userService.updateUser(user);
+        System.out.println("User updated!");
+
+    }
+
+
+
+    private void showFriendships(){
+        int pageSize = readPageSize();
+        showPaged("friendships", pageNumber -> friendshipService.getFriendshipsOnPage(
+                new Pageable(pageNumber, pageSize)), System.out::println, "No friendships exist.", pageSize);
+    }
+
+    private int readPageSize() {
+        System.out.print("Page size: ");
+        return Integer.parseInt(scanner.nextLine());
+    }
+
+
+
+    private <T> void showPaged(String label, java.util.function.IntFunction<Page<T>> pageLoader,
+                               java.util.function.Consumer<T> printer, String emptyMessage, int pageSize) {
+        int pageNumber = 0;
+        while (true) {
+            Page<T> page = pageLoader.apply(pageNumber);
+            int totalElements = page.getTotalNumberOfElements();
+            int totalPages = (totalElements + pageSize - 1) / pageSize;
+            if (totalElements == 0) {
+                System.out.println(emptyMessage);
+                return;
+            }
+
+            System.out.println("\n" + label.substring(0, 1).toUpperCase() + label.substring(1) + ":");
+            page.getElementsOnPage().forEach(printer);
+            System.out.println("Page " + (pageNumber + 1) + " of " + totalPages);
+            System.out.println("[n] Next  [p] Previous  [q] Back to menu");
+            String command = scanner.nextLine().trim().toLowerCase();
+            if (command.equals("q")) return;
+            if (command.equals("n")) {
+                if (pageNumber + 1 < totalPages) pageNumber++;
+                else System.out.println("Already on the last page.");
+            } else if (command.equals("p")) {
+                if (pageNumber > 0) pageNumber--;
+                else System.out.println("Already on the first page.");
+            } else {
+                System.out.println("Enter n, p, or q.");
+            }
         }
     }
+
+    private void showFriendsOnPage() {
+        System.out.print("User ID: ");
+        Long userId = Long.parseLong(scanner.nextLine());
+        int pageSize = readPageSize();
+
+        int pageNumber = 0;
+        while (true) {
+            Page<User> page = friendshipService.getFriendsOnPage(
+                    userId, new Pageable(pageNumber, pageSize));
+            int totalFriends = page.getTotalNumberOfElements();
+            int totalPages = (totalFriends + pageSize - 1) / pageSize;
+
+            System.out.println("\nFriends:");
+            boolean hasFriendsOnPage = page.getElementsOnPage().iterator().hasNext();
+            if (hasFriendsOnPage) {
+                for (User friend : page.getElementsOnPage())
+                    System.out.println(friend + " " + friend.getId());
+                System.out.println("Page " + (pageNumber + 1) + " of " + totalPages);
+            } else {
+                System.out.println("This user has no friends.");
+                return;
+            }
+            System.out.println("[n] Next  [p] Previous  [q] Back to menu");
+            String command = scanner.nextLine().trim().toLowerCase();
+
+            if (command.equals("q"))
+                return;
+            if (command.equals("n")) {
+                if (pageNumber + 1 < totalPages)
+                    pageNumber++;
+                else
+                    System.out.println("Already on the last page.");
+            } else if (command.equals("p")) {
+                if (pageNumber > 0)
+                    pageNumber--;
+                else
+                    System.out.println("Already on the first page.");
+            } else {
+                System.out.println("Enter n, p, or q.");
+            }
+        }
+    }
+
 
     private void deleteUser() {
 
@@ -158,8 +311,6 @@ public class ConsoleUI {
         catch(NumberFormatException e){
             System.out.println("not a number");
         }
-
-
 
         System.out.println("Friendship added!");
     }

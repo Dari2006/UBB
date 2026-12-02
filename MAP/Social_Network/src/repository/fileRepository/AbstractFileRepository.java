@@ -2,14 +2,17 @@ package repository.fileRepository;
 
 import Domain.Entity;
 import repository.InMemoryRepository;
-import repository.Repository;
 import validator.RepositoryException;
 import validator.Validator;
 
 import java.io.*;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
+import java.util.stream.Stream;
+import java.util.stream.StreamSupport;
 
 import static java.nio.file.Files.newBufferedReader;
 
@@ -62,18 +65,17 @@ public abstract class AbstractFileRepository<ID, E extends Entity<ID>> extends I
             if(Files.notExists(path)){
                 Files.createFile(path);
             }
-            try(BufferedReader in = Files.newBufferedReader(path)) {
-                String line;
-                int currLine = 0;
-                while ((line = in.readLine()) != null) {
-                    currLine++;
-                    try {
+            try(Stream<String> lines = Files.lines(path)){
+                AtomicInteger currLine = new AtomicInteger();
+                lines.forEach(line -> {
+                    currLine.getAndIncrement();
+                    try{
                         E e = extractEntity(line);
                         super.save(e);
                     } catch (RepositoryException ex) {
                         System.err.println("error on line: " + currLine);
                     }
-                }
+                });
             }
     }
 
@@ -87,12 +89,11 @@ public abstract class AbstractFileRepository<ID, E extends Entity<ID>> extends I
             Files.createFile(path);
         }
         Iterable<E> all = super.getAll();
-        try(BufferedWriter out = Files.newBufferedWriter(path)){
-            for(E e : all){
-                out.write(parseEntity(e));
-                out.newLine();
-            }
-        }
+
+        List<String> lines = StreamSupport.stream(all.spliterator(), false)
+                .map(this::parseEntity).toList();
+
+        Files.write(path, lines);
     }
 
     @Override

@@ -7,6 +7,9 @@ public abstract class Entity<ID> {
         this.id = id;
     }
 
+    public Entity() {
+    }
+
     public ID getId() {
         return id;
     }

@@ -1,13 +1,19 @@
 package service;
 
+import Criteria.UserCriteria;
 import Domain.User;
 import repository.Repository;
-import validator.ServiceException;
+import repository.dbRepository.UserDbRepository;
+import repository.dbRepository.PagingRepository;
+import util.Page;
+import util.Pageable;
 import validator.ValidationException;
 import validator.Validator;
 
-import java.util.Iterator;
-import java.util.Objects;
+import java.util.List;
+import java.util.Optional;
+import java.util.stream.Stream;
+import java.util.stream.StreamSupport;
 
 public class UserService {
 
@@ -18,45 +24,50 @@ public class UserService {
 
     public UserService(Repository<Long, User> repository, Validator<User> validator) {
         this.repository = repository;
-        this.validator = createValidator(validator);
+        this.validator = validator;
         nextId = 1L;
     }
 
-    Validator<User> createValidator(Validator<User> val1){
-        Validator<User> v2 = val1.andThen(user->{
-           if(user.getUsername() == null || user.getUsername().length() < 2){
-               throw new ValidationException("username is too short");
-           }
-        });
-
-        return v2;
-    }
-
     private Long generateId(){
-        Iterable<Long> keys = repository.getKeys();
-        Long max = 0L;
-        for (Long id : keys) {
-            if (id > max) {
-                max = id;
-            }
-        }
+        Long max =  StreamSupport.stream(repository.getKeys().spliterator(), false).max(Long::compareTo).orElse(0L);
+
         return max + 1;
     }
 
     public void addUser(String firstName, String lastName, String username) {
-        for(User user : repository.getAll()){
-            if(Objects.equals(username, user.getUsername())){
-                throw new ServiceException("username already exists");
-            }
-        }
-        User user = new User(
-                generateId(),
-                firstName,
-                lastName,
-                username
-        );
 
-        validator.validate(user);
+        Iterable<User> users = repository.getAll();
+
+        Stream<User> userStream = StreamSupport.stream(users.spliterator(), false);
+
+        if(userStream.anyMatch(user -> user.getUsername().equals(username))){
+            throw new ValidationException("username must be unique");
+        }
+
+        Validator<User> usernameValidator = user->{
+            if(user.getUsername().contains(" ")){
+                throw new ValidationException("username must not conatin spcaes");
+            }
+        };
+        User user = null;
+        if(repository instanceof UserDbRepository){
+            user = new User(
+                    //generateId(),
+                    firstName,
+                    lastName,
+                    username
+            );
+        }
+        else{
+            user = new User(
+                    generateId(),
+                    firstName,
+                    lastName,
+                    username);
+        }
+        Validator<User> newValidator = validator.andThen(usernameValidator);
+
+        newValidator.validate(user);
         repository.save(user);
     }
 
@@ -64,7 +75,23 @@ public class UserService {
         return repository.getAll();
     }
 
-    public User getUserById(Long id) {
+    public Page<User> getUsersOnPage(Pageable pageable) {
+        validatePageable(pageable);
+        if (repository instanceof PagingRepository<?, ?> pagingRepository)
+            return ((PagingRepository<Long, User>) pagingRepository).findAllOnPage(pageable);
+
+        List<User> users = StreamSupport.stream(repository.getAll().spliterator(), false).toList();
+        int start = Math.min(pageable.getPageNumber() * pageable.getPageSize(), users.size());
+        int end = Math.min(start + pageable.getPageSize(), users.size());
+        return new Page<>(users.subList(start, end), users.size());
+    }
+
+    private void validatePageable(Pageable pageable) {
+        if (pageable == null || pageable.getPageNumber() < 0 || pageable.getPageSize() <= 0)
+            throw new IllegalArgumentException("page number must be >= 0 and page size must be > 0");
+    }
+
+    public Optional<User> getUserById(Long id) {
         return repository.findById(id);
     }
 
@@ -76,5 +103,9 @@ public class UserService {
     public void updateUser(User user) {
         validator.validate(user);
         repository.update(user);
+    }
+
+    public List<User> FindByUsername(String username){
+        return repository.findAll(UserCriteria.findByUsername(username));
     }
 }

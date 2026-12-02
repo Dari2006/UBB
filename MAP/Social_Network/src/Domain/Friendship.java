@@ -15,6 +15,13 @@ public class Friendship extends Entity<Long> {
         this.friendsSince = friendsSince;
     }
 
+    public Friendship(Long user1Id, Long user2Id, LocalDateTime friendsSince) {
+        super();
+        this.user1Id = user1Id;
+        this.user2Id = user2Id;
+        this.friendsSince = friendsSince;
+    }
+
     public Long getUser1Id() {
         return user1Id;
     }
@@ -33,7 +40,7 @@ public class Friendship extends Entity<Long> {
                 "id=" + getId() +
                 ", user1Id=" + user1Id +
                 ", user2Id=" + user2Id +
-                "friends since: " + friendsSince +
+                ", friends since: " + friendsSince +
                 '}';
     }
 }

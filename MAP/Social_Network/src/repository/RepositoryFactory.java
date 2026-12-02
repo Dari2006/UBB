@@ -17,39 +17,44 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
 import java.util.function.Function;
-import java.util.function.Supplier;
 
 public class RepositoryFactory {
     private Properties properties;
+    Map<RepositoryType, Function<Validator<User>, Repository<Long, User>>> userRepoCreator;
+    Map<RepositoryType, Function<Validator<Friendship>, Repository<Long, Friendship>>> friendshipRepoCreator;
 
-    private Map<RepositoryType, Function<Validator<User>, InMemoryRepository<Long, User>>> userCreator;
-    private Map<RepositoryType, Function<Validator<Friendship>, InMemoryRepository<Long, Friendship>>> friendshipCreator;
+    private void createCreators(){
+        userRepoCreator = new HashMap<>();
+        friendshipRepoCreator = new HashMap<>();
+
+        userRepoCreator.put(RepositoryType.MEMORY, UserRepository::new);
+
+        userRepoCreator.put(RepositoryType.FILE, validator -> new UserFileRepository(properties.getProperty("users.file"),
+                (UserValidator) validator));
+
+        userRepoCreator.put(RepositoryType.DATABASE, validator -> new UserDbRepository(validator,
+                properties.getProperty("db.url"),
+                properties.getProperty("db.password"),
+                properties.getProperty("db.user")));
+
+
+        friendshipRepoCreator.put(RepositoryType.MEMORY, FriendshipRepository::new);
+
+        friendshipRepoCreator.put(RepositoryType.FILE, friendshipValidator -> {return new FriendshipFileRepository(
+                properties.getProperty("friendships.file"), (FriendshipValidator) friendshipValidator);});
+
+        friendshipRepoCreator.put(RepositoryType.DATABASE, friendshipValidator -> {return new FriendshipDbRepository(
+                friendshipValidator,
+                properties.getProperty("db.password"),
+                properties.getProperty("db.user"),
+                properties.getProperty("db.url"));});
+
+
+    }
 
     public RepositoryFactory(Properties property) {
         this.properties = property;
-        userCreator = new HashMap<>();
-        friendshipCreator = new HashMap<>();
-
-        populateMaps();
-    }
-
-
-    private void populateMaps(){
-        userCreator.put(RepositoryType.MEMORY, userValidator -> {
-            return new UserRepository((UserValidator) userValidator);
-        });
-
-        userCreator.put(RepositoryType.FILE, userValidator -> {
-            return new UserFileRepository(properties.getProperty("users.file"), (UserValidator) userValidator);
-        });
-
-        friendshipCreator.put(RepositoryType.MEMORY, friendshipValidator -> {
-           return new FriendshipRepository(friendshipValidator);
-        });
-
-        friendshipCreator.put(RepositoryType.FILE, friendshipValidator -> {
-           return new FriendshipFileRepository(properties.getProperty("friendships.file"), (FriendshipValidator) friendshipValidator);
-        });
+        createCreators();
     }
 
     /**
@@ -59,18 +64,13 @@ public class RepositoryFactory {
      */
     public Repository<Long, User> createUserRepository(UserValidator validator){
         try{
-            RepositoryType type = RepositoryType.valueOf(properties.getProperty("repository.type"));
+            String property = properties.getProperty("repository.type");
+            RepositoryType type = RepositoryType.valueOf(property);
 
-            if(userCreator.get(type) == null){
-                throw new RepositoryException("invalid repo type");
-            }
-            return userCreator.get(type).apply(validator);
-
+            return userRepoCreator.get(type).apply(validator);
+        } catch (IllegalArgumentException e) {
+            throw new RepositoryException("invalid repo type");
         }
-       catch(IllegalArgumentException e){
-            throw new RepositoryException("invalid repo");
-       }
-
     }
 
     /**
@@ -79,8 +79,15 @@ public class RepositoryFactory {
      * @return new friendship repository, based on specified type in config file
      */
     public Repository<Long, Friendship> createFriendshipRepository(FriendshipValidator validator){
-        RepositoryType type = RepositoryType.valueOf(properties.getProperty("repository.type"));
+        try{
+            String property = properties.getProperty("repository.type");
 
-        return friendshipCreator.get(type).apply(validator);
+            RepositoryType type =  RepositoryType.valueOf(property);
+
+            return friendshipRepoCreator.get(type).apply(validator);
+        } catch (IllegalArgumentException e) {
+            throw new RepositoryException("invalid repo type");
+        }
+
     }
 }

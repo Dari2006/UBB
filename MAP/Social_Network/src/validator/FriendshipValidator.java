@@ -10,8 +10,8 @@ public class FriendshipValidator implements Validator<Friendship> {
         if (friendship == null)
             throw new ValidationException("Friendship cannot be null");
 
-        if (friendship.getId() == null)
-            throw new ValidationException("ID cannot be null");
+        //if (friendship.getId() == null)
+            //throw new ValidationException("ID cannot be null");
 
         if (friendship.getUser1Id() == null ||
                 friendship.getUser2Id() == null)

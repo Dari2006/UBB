@@ -6,7 +6,7 @@ import validator.Validator;
 
 import java.util.*;
 import java.util.function.Function;
-import java.util.function.Predicate;
+import java.util.stream.StreamSupport;
 
 
 public class InMemoryRepository<ID, E extends Entity<ID>> implements Repository<ID,E> {
@@ -30,14 +30,14 @@ public class InMemoryRepository<ID, E extends Entity<ID>> implements Repository<
     }
 
     @Override
-    public E findById(ID id) {
+    public Optional<E> findById(ID id) {
 
         E entity = entities.get(id);
 
         if (entity == null) {
             throw new RepositoryException("Entity not found");
         }
-        return entity;
+        return Optional.ofNullable(entity);
     }
 
     @Override
@@ -45,12 +45,14 @@ public class InMemoryRepository<ID, E extends Entity<ID>> implements Repository<
         return entities.values();
     }
 
+
     @Override
     public void save(E entity) {
 
         if (entities.containsKey(entity.getId())) {
             throw new RepositoryException("id already exists");
         }
+
 
         if(uniqueExtractor != null){
             Object value = uniqueExtractor.apply(entity);
@@ -70,9 +72,10 @@ public class InMemoryRepository<ID, E extends Entity<ID>> implements Repository<
             throw new RepositoryException("Entity not found");
         }
         if(uniqueExtractor != null){
-            E e = findById(id);
-            Object value = uniqueExtractor.apply(e);
-            uniqueValues.remove(value);
+            findById(id).ifPresent(val->{
+                Object value = uniqueExtractor.apply(val);
+                uniqueValues.remove(value);
+            });
         }
         entities.remove(id);
     }
@@ -85,11 +88,14 @@ public class InMemoryRepository<ID, E extends Entity<ID>> implements Repository<
         }
         if(uniqueExtractor != null){
             ID id = entity.getId();
-            E oldEntity = findById(id);
-            Object oldValue = uniqueExtractor.apply(oldEntity);
-            Object newValue = uniqueExtractor.apply(entity);
-            uniqueValues.remove(oldValue);
-            uniqueValues.add(newValue);
+
+            findById(id).ifPresent(oldEntity -> {
+                Object oldValue = uniqueExtractor.apply(oldEntity);
+                Object newValue = uniqueExtractor.apply(entity);
+                uniqueValues.remove(oldValue);
+                uniqueValues.add(newValue);
+            });
+
         }
         entities.put(entity.getId(), entity);
     }
@@ -102,5 +108,6 @@ public class InMemoryRepository<ID, E extends Entity<ID>> implements Repository<
     public boolean isEmpty(){
         return entities.isEmpty();
     }
+
 
 }

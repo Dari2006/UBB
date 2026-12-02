@@ -5,10 +5,11 @@ import Domain.User;
 import com.sun.jdi.InvalidLineNumberException;
 import validator.RepositoryException;
 import validator.UserValidator;
+import validator.Validator;
 
 public class UserFileRepository extends AbstractFileRepository<Long, User> {
 
-    public UserFileRepository(String filename, UserValidator validator) {
+    public UserFileRepository(String filename, Validator<User> validator) {
         super(filename, validator, User::getUsername);
     }
 

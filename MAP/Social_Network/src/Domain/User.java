@@ -22,6 +22,14 @@ public class User extends Entity<Long> {
         this.friendIds = new ArrayList<>();
     }
 
+    public User(String firstName, String lastName, String username) {
+        super();
+        this.firstName = firstName;
+        this.lastName = lastName;
+        this.username = username;
+        this.friendIds = new ArrayList<>();
+    }
+
     public String getFirstName() {
         return firstName;
     }
@@ -62,5 +70,14 @@ public class User extends Entity<Long> {
 
     public String getUsername() {
         return username;
+    }
+
+    @Override
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    public void setUsername(String username) {
+        this.username = username;
     }
 }

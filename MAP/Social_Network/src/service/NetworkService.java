@@ -8,6 +8,8 @@ import repository.Repository;
 import repository.UserRepository;
 
 import java.util.*;
+import java.util.stream.Stream;
+import java.util.stream.StreamSupport;
 
 public class NetworkService {
     private Repository<Long, User> userRepository;
@@ -20,35 +22,34 @@ public class NetworkService {
 
 
     private List<User> getNeighbours(User user) {
-        List<User> neighbours = new ArrayList<>();
+        return StreamSupport.stream(friendshipRepository.getAll().spliterator(), false)
+                .filter(friendship ->
+                        friendship.getUser1Id().equals(user.getId()) ||
+                                friendship.getUser2Id().equals(user.getId()))
+                .flatMap(friendship -> {
+                    Optional<User> neighbour;
 
-        for (Friendship friendship : friendshipRepository.getAll()) {
+                    if (friendship.getUser1Id().equals(user.getId())) {
+                        neighbour = userRepository.findById(friendship.getUser2Id());
+                    } else {
+                        neighbour = userRepository.findById(friendship.getUser1Id());
+                    }
 
-            if (friendship.getUser1Id().equals(user.getId())) {
-                neighbours.add(
-                        userRepository.findById(friendship.getUser2Id())
-                );
-            }
-
-            if (friendship.getUser2Id().equals(user.getId())) {
-                neighbours.add(
-                        userRepository.findById(friendship.getUser1Id())
-                );
-            }
-        }
-
-        return neighbours;
+                    return neighbour.stream();
+                })
+                .toList();
     }
 
     private void dfs(User user, Set<User> visited, List<User> community) {
         visited.add(user);
         community.add(user);
 
-        for (User neighbour : getNeighbours(user)) {
+        getNeighbours(user).stream().forEach(neighbour -> {
             if (!visited.contains(neighbour)) {
                 dfs(neighbour, visited, community);
             }
-        }
+        });
+
     }
 
     /**
@@ -111,12 +112,7 @@ public class NetworkService {
 
         int max = 0;
 
-        for(User user : community) {
-            max = Math.max(
-                    max,
-                    bfsMaxDistance(user)
-            );
-        }
+        max = community.stream().mapToInt(this::bfsMaxDistance).max().orElse(0);
 
         return max;
     }

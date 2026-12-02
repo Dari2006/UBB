@@ -12,6 +12,7 @@ import service.NetworkService;
 import service.UserService;
 import ui.ConsoleUI;
 import validator.FriendshipValidator;
+import validator.RepositoryException;
 import validator.UserValidator;
 
 public class Main {
@@ -21,16 +22,20 @@ public class Main {
         UserValidator userVal = new UserValidator();
         FriendshipValidator friendshipVal = new FriendshipValidator();
         Config config = new Config();
+        try{
+            RepositoryFactory repoFact = new RepositoryFactory(config.getProperties());
+            Repository<Long, User> repoUser = repoFact.createUserRepository(userVal);
+            Repository<Long, Friendship> friendshipRepo = repoFact.createFriendshipRepository(friendshipVal);
 
-        RepositoryFactory repoFact = new RepositoryFactory(config.getProperties());
-        Repository<Long, User> repoUser = repoFact.createUserRepository(userVal);
-        Repository<Long, Friendship> friendshipRepo = repoFact.createFriendshipRepository(friendshipVal);
+            UserService userService = new UserService(repoUser, userVal);
+            FriendshipService friendshipService = new FriendshipService(friendshipRepo, repoUser, friendshipVal);
+            NetworkService networkService = new NetworkService(repoUser, friendshipRepo);
+            ConsoleUI ui = new ConsoleUI(userService, friendshipService, networkService);
 
-        UserService userService = new UserService(repoUser, userVal);
-        FriendshipService friendshipService = new FriendshipService(friendshipRepo, repoUser, friendshipVal);
-        NetworkService networkService = new NetworkService(repoUser, friendshipRepo);
-        ConsoleUI ui = new ConsoleUI(userService, friendshipService, networkService);
+            ui.run();
+        } catch (RepositoryException e) {
+            System.out.println(e.getMessage());
+        }
 
-        ui.run();
     }
 }
